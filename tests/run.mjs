@@ -193,6 +193,23 @@ check('scan-secrets finds a token and a .env file', nabu(leaky, 'scan-secrets').
 check('github defers the ruleset until pr-rules.yml is on main', /ruleset not applied/.test(nabu(plugin, 'github', '--public').out));
 check('audit lists differences from the standard', nabu(plugin, 'audit').code === 1);
 
+// ---- agent files: one holds the rules and the other may only reference it
+const POINTER = '- `CONTRIBUTING.md` - branches and PR format; load the `uncontributing` skill before a PR.\n';
+function agentLines(name, claude, agents) {
+  const dir = repo(name, { 'CLAUDE.md': claude, 'AGENTS.md': agents });
+  nabu(dir, 'init', '--answers', answers(dir, { ...base, repo: `nabu-test-sandbox/${name}`, release: { kind: 'none' } }));
+  return (nabu(dir, 'audit').out.match(/agents {3}.*/g) || []).join('\n');
+}
+const quiet = (name, got) => check(name, got === '', got);
+quiet('audit: a CLAUDE.md that references AGENTS.md passes', agentLines('ref-agents', '@AGENTS.md\n', POINTER));
+quiet('audit: an AGENTS.md that references CLAUDE.md passes', agentLines('ref-claude', POINTER, '@CLAUDE.md\nRead `CLAUDE.md` before any work: it holds the project rules.\n'));
+quiet('audit: two identical copies still pass', agentLines('copies', POINTER, POINTER));
+check('audit: two different texts are still reported', /CLAUDE\.md and AGENTS\.md differ/.test(agentLines('differ', POINTER, `${POINTER}- More.\n`)));
+const bare = agentLines('bare', '@AGENTS.md\n', '- Tests: `npm test`.\n');
+check('audit: a missing pointer is reported on the file with the rules only', bare === 'agents   AGENTS.md does not point to the uncontributing skill', bare);
+const loop = agentLines('loop', '@AGENTS.md\n', '@CLAUDE.md\n');
+check('audit: two files that only reference each other are reported', /reference each other/.test(loop), loop);
+
 fs.rmSync(TMP, { recursive: true, force: true });
 console.log(fails.length ? `\n${fails.length} failed` : '\nall passed');
 process.exit(fails.length ? 1 : 0);

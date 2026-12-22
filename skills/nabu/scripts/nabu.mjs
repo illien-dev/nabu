@@ -592,13 +592,19 @@ function audit(repoDir) {
   const report = [];
   const rules = loadRules(repoDir);
   for (const d of render(repoDir, { check: true })) report.push(`file     ${d}`);
-  for (const f of ['CLAUDE.md', 'AGENTS.md']) {
-    if (!exists(repoDir, f)) { report.push(`agents   ${f} is missing (it must point to CONTRIBUTING.md and the uncontributing skill)`); continue; }
-    const t = fs.readFileSync(path.join(repoDir, f), 'utf8');
+  const agentText = (f) => (exists(repoDir, f) ? lf(fs.readFileSync(path.join(repoDir, f), 'utf8')) : null);
+  const [claude, agents] = [agentText('CLAUDE.md'), agentText('AGENTS.md')];
+  // One of the two may hold the rules and the other only reference it, with a line of its own: `@AGENTS.md`.
+  const references = { 'CLAUDE.md': /^@(\.\/)?AGENTS\.md[ \t]*$/m.test(claude ?? ''), 'AGENTS.md': /^@(\.\/)?CLAUDE\.md[ \t]*$/m.test(agents ?? '') };
+  const loop = references['CLAUDE.md'] && references['AGENTS.md'];
+  if (loop) report.push('agents   CLAUDE.md and AGENTS.md only reference each other: one of them must hold the rules');
+  for (const [f, t] of [['CLAUDE.md', claude], ['AGENTS.md', agents]]) {
+    if (t === null) { report.push(`agents   ${f} is missing (it must point to CONTRIBUTING.md and the uncontributing skill)`); continue; }
+    if (references[f]) continue;
     if (!/uncontributing/.test(t)) report.push(`agents   ${f} does not point to the uncontributing skill`);
     if (/feature\//.test(t)) report.push(`agents   ${f} still names feature/ branches`);
   }
-  if (exists(repoDir, 'CLAUDE.md') && exists(repoDir, 'AGENTS.md') && lf(fs.readFileSync(path.join(repoDir, 'CLAUDE.md'), 'utf8')) !== lf(fs.readFileSync(path.join(repoDir, 'AGENTS.md'), 'utf8'))) report.push('agents   CLAUDE.md and AGENTS.md differ');
+  if (claude !== null && agents !== null && !references['CLAUDE.md'] && !references['AGENTS.md'] && claude !== agents) report.push('agents   CLAUDE.md and AGENTS.md differ');
   if (!exists(repoDir, 'LICENSE')) report.push('file     LICENSE is missing (ask the user which license; never pick one for them)');
   const state = githubState(rules);
   if (state.error) report.push(`github   ${state.error}`);
