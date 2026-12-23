@@ -72,8 +72,10 @@ version file carries the version. Fix what it lists. A `generic` version file ne
 project's own sync step if it copies files).
 
 Then, by hand (they are the project's own files):
-- `CLAUDE.md` and `AGENTS.md` get one line: `CONTRIBUTING.md` - branches, PR format and limits;
-  load the `uncontributing` skill before a branch, commit, issue or PR. Keep them identical.
+- `AGENTS.md` holds the agent rules and gets one line: `CONTRIBUTING.md` - branches, PR format and
+  limits; load the `uncontributing` skill before a branch, commit, issue or PR. `CLAUDE.md` only
+  references it, with the line `@AGENTS.md`. If the rules already live in `CLAUDE.md`, the line goes
+  there and `AGENTS.md` is the reference. Two identical copies also pass the audit.
 - Project-specific contribution notes go in `.github/contributing-notes.md`; `render` copies it
   into CONTRIBUTING.md. Never edit CONTRIBUTING.md directly. A section every PR must also carry
   (a CLA acceptance line, a sign-off) goes in `.github/pull-request-notes.md`, appended to the
